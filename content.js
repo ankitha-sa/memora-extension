@@ -76,22 +76,55 @@ function sendHighlightToBackground(data) {
             type: "SAVE_HIGHLIGHT",
             ...data
         },
-        (response) => {
+     (response) => {
 
-            console.log(
-                "Response received:",
-                response
-            );
+    if (
+        response &&
+        response.success
+    ) {
 
-            if (
-                response &&
-                response.success === true
-            ) {
+        showToast(
+            "Saved to Memora"
+        );
+
+    } else {
+
+        switch (
+            response?.reason
+        ) {
+
+            case "duplicate":
+
                 showToast(
-                    "Saved to Memora"
+                    "Already saved"
                 );
-            }
+
+                break;
+
+            case "service-unavailable":
+
+                showToast(
+                    "Service unavailable"
+                );
+
+                break;
+
+            case "network-error":
+
+                showToast(
+                    "Network error"
+                );
+
+                break;
+
+            default:
+
+                showToast(
+                    "Save failed"
+                );
         }
+    }
+}
     );
 }
 
