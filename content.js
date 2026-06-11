@@ -1,6 +1,6 @@
 // content.js 
 
-function showToast(message) {
+function showToast(message, backgroundColor) {
 
     const toast = document.createElement("div");
 
@@ -10,13 +10,13 @@ function showToast(message) {
         position: "fixed",
         bottom: "20px",
         right: "20px",
-        background: "#22C55E",
+        background: backgroundColor,
         color: "#ffffff",
         padding: "12px 16px",
         borderRadius: "8px",
         fontFamily: "Arial, sans-serif",
         fontSize: "14px",
-        zIndex: "2147483647",
+        zIndex: "999999",
         boxShadow: "0 4px 12px rgba(0,0,0,0.2)"
     });
 
@@ -24,7 +24,27 @@ function showToast(message) {
 
     setTimeout(() => {
         toast.remove();
-    }, 2000);
+    }, 3000);
+}
+
+function removeHighlight(uuid) {
+
+    const highlight = document.querySelector(
+        `[data-memora-highlight="${uuid}"]`
+    );
+
+    if (!highlight) return;
+
+    const parent = highlight.parentNode;
+
+    while (highlight.firstChild) {
+        parent.insertBefore(
+            highlight.firstChild,
+            highlight
+        );
+    }
+
+    parent.removeChild(highlight);
 }
 
 function generateUUID() {
@@ -69,66 +89,112 @@ function getHighlightMetadata(uuid) {
     };
 }
 
-function sendHighlightToBackground(data) {
+function sendHighlightToBackground(data, uuid) {
+    // Guard: check if extension context is still valid
+    if (!chrome?.runtime?.id) {
+        showToast("Please refresh the page");
+        return;
+    }
 
+    try {
     chrome.runtime.sendMessage(
         {
             type: "SAVE_HIGHLIGHT",
             ...data
         },
-     (response) => {
+        (response) => {
 
-    if (
-        response &&
-        response.success
-    ) {
+            if (chrome.runtime.lastError) {
 
-        showToast(
-            "Saved to Memora"
-        );
-
-    } else {
-
-        switch (
-            response?.reason
-        ) {
-
-            case "duplicate":
-
-                showToast(
-                    "Already saved"
+                console.warn(
+                    "Runtime error:",
+                    chrome.runtime.lastError.message
                 );
 
-                break;
-
-            case "service-unavailable":
+                removeHighlight(uuid);
 
                 showToast(
-                    "Service unavailable"
+                    "Could not save — check your connection",
+                    "#EF4444"
                 );
 
-                break;
+                return;
+            }
 
-            case "network-error":
+            if (response?.success) {
 
                 showToast(
-                    "Network error"
+                    "Saved to Memora",
+                    "#22C55E"
                 );
 
-                break;
+                return;
+            }
 
-            default:
+            switch (response?.reason) {
 
-                showToast(
-                    "Save failed"
-                );
+                case "duplicate":
+
+                    removeHighlight(uuid);
+
+                    showToast(
+                        "Already in your knowledge base",
+                        "#EAB308"
+                    );
+
+                    break;
+
+                case "service-unavailable":
+
+                    removeHighlight(uuid);
+
+                    showToast(
+                        "Could not save — server is busy. Try again in a moment.",
+                        "#EF4444"
+                    );
+
+                    break;
+
+                case "network-error":
+
+                    removeHighlight(uuid);
+
+                    showToast(
+                        "Could not save — check your connection",
+                        "#EF4444"
+                    );
+
+                    break;
+
+                default:
+
+                    removeHighlight(uuid);
+
+                    showToast(
+                        "Save failed",
+                        "#EF4444"
+                    );
+            }
         }
-    }
-}
+    );
+
+} catch (err) {
+
+    console.warn(
+        "Extension context invalidated:",
+        err
+    );
+
+    removeHighlight(uuid);
+
+    showToast(
+        "Could not save — check your connection",
+        "#EF4444"
     );
 }
-
+}
 function highlightSelectedText(uuid) {
+
     const selection = window.getSelection();
 
     if (!selection || selection.rangeCount === 0) {
@@ -143,12 +209,21 @@ function highlightSelectedText(uuid) {
     span.setAttribute("data-memora-highlight", uuid);
 
     try {
-        range.surroundContents(span);
+
+        const fragment = range.extractContents();
+
+        span.appendChild(fragment);
+
+        range.insertNode(span);
+
+        selection.removeAllRanges();
+
         return true;
+
     } catch (error) {
-        console.warn(
-        "Highlight skipped for complex selection"
-    );
+
+        console.error("Highlight failed:", error);
+
         return false;
     }
 }
@@ -294,7 +369,7 @@ function createToolbar() {
 
     console.log("STEP 5: Sending message");
 
-    sendHighlightToBackground(metadata);
+    sendHighlightToBackground(metadata , uuid);
 
     console.log("STEP 6: Message sent");
 

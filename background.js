@@ -1,3 +1,5 @@
+
+const tabTimers = {};
 chrome.runtime.onMessage.addListener(
     (message, sender, sendResponse) => {
 
@@ -44,23 +46,29 @@ async function saveHighlight(
 
     try {
 
-        const response =
-            await fetch(
-                "http://localhost:8080/api/v1/content/save",
-                {
-                    method: "POST",
+     const token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyM2MzYTc4ZS01Y2Q2LTRmODYtOWM1Mi04ZWYyMTY5NjdlNmQiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODExMDQ1MTEsImV4cCI6MTc4MTE5MDkxMX0.yNhxtUJbAj8I6cIBMueldP559CZscF6xfuPggJN4VLU";
 
-                    headers: {
-                        "Content-Type":
-                            "application/json",
+console.log("Token:", token);
 
-                        Authorization:
-                            "Bearer hardcoded-test-token"
-                    },
+console.log("Token from storage:", token);
+console.log("Payload being sent:", payload);
 
-                    body: JSON.stringify(payload)
-                }
-            );
+const response = await fetch(
+    "http://localhost:8080/api/v1/content/save",
+    {
+        method: "POST",
+       headers: {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyM2MzYTc4ZS01Y2Q2LTRmODYtOWM1Mi04ZWYyMTY5NjdlNmQiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODExMDQ1MTEsImV4cCI6MTc4MTE5MDkxMX0.yNhxtUJbAj8I6cIBMueldP559CZscF6xfuPggJN4VLU"
+},
+        body: JSON.stringify(payload)
+    }
+);
+
+console.log("Response status:", response.status);
+console.log("Response text:", await response.text());
+
+        
 
         if (response.status === 201) {
 
@@ -108,5 +116,208 @@ async function saveHighlight(
             success: false,
             reason: "network-error"
         });
+    }
+}
+
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+
+    if (changeInfo.status !== "complete") {
+        return;
+    }
+
+    if (!tab.url) {
+        return;
+    }
+
+    if (tabTimers[tabId]) {
+        clearTimeout(tabTimers[tabId]);
+    }
+
+    tabTimers[tabId] = setTimeout(async () => {
+
+        try {
+
+            const url = new URL(tab.url);
+
+            const context =
+                `${tab.title} ${url.hostname}`;
+
+            await chrome.storage.session.set({
+    [`resurface-results-${tabId}`]: [
+        {
+            topic: "Machine Learning",
+            preview: "Sample saved content",
+            sourceTitle: "Wikipedia",
+            sourceUrl: "https://wikipedia.org",
+            createdAt: Date.now()
+        }
+    ]
+});
+
+console.log("Stored test results");
+
+            // Real API call later
+            // const response = await fetch(...)
+
+        } catch (error) {
+
+            console.error(
+                "Context detection failed",
+                error
+            );
+        }
+
+    }, 10000);
+
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+
+    chrome.contextMenus.create({
+        id: "save-page",
+        title: "Save this page to Memora",
+        contexts: ["page"]
+    });
+
+    chrome.contextMenus.create({
+        id: "save-image",
+        title: "Save image to Memora",
+        contexts: ["image"]
+    });
+
+ 
+
+});
+
+chrome.contextMenus.onClicked.addListener(
+    async (info, tab) => {
+
+        if (info.menuItemId === "save-page") {
+
+            await savePage(tab);
+
+        }
+
+        if (info.menuItemId === "save-image") {
+
+            await saveImage(info, tab);
+
+        }
+
+    }
+);
+
+async function savePage(tab) {
+
+    console.log("Save page clicked");
+
+    const result =
+        await chrome.scripting.executeScript({
+            target: {
+                tabId: tab.id
+            },
+            func: () => {
+                return document.body.innerText
+                    .trim()
+                    .slice(0, 2000);
+            }
+        });
+
+    const pageText =
+        result[0].result;
+
+    console.log(
+        "Extracted text:",
+        pageText
+    );
+
+    const payload = {
+        type: "TEXT",
+        rawContent: pageText,
+        sourceUrl: tab.url,
+        pageTitle: tab.title
+    };
+
+    console.log(
+        "Page payload:",
+        payload
+    );
+
+    const response = await fetch(
+        "http://localhost:8080/api/v1/content/save",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization":
+                    "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyM2MzYTc4ZS01Y2Q2LTRmODYtOWM1Mi04ZWYyMTY5NjdlNmQiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODExMDQ1MTEsImV4cCI6MTc4MTE5MDkxMX0.yNhxtUJbAj8I6cIBMueldP559CZscF6xfuPggJN4VLU"
+            },
+            body: JSON.stringify(payload)
+        }
+    );
+
+    console.log(
+        "Save page status:",
+        response.status
+    );
+}
+
+
+async function saveImage(info, tab) {
+
+    console.log("Image save clicked");
+
+    const payload = {
+
+        type: "IMAGE",
+
+        rawContent: null,
+
+        minioKey: info.srcUrl,
+
+        sourceUrl: tab.url,
+
+        pageTitle: `Image from ${tab.title}`
+    };
+
+    console.log("Image payload:", payload);
+
+    try {
+
+        const response = await fetch(
+            "http://localhost:8080/api/v1/content/save",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer YOUR_TOKEN"
+                },
+                body: JSON.stringify(payload)
+            }
+        );
+
+        console.log(
+            "Image save status:",
+            response.status
+        );
+
+        if (response.ok) {
+
+            chrome.notifications.create({
+                type: "basic",
+                iconUrl: "icons/icon128.png",
+                title: "Memora",
+                message:
+                    "Image saved to your knowledge base"
+            });
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Image save failed:",
+            error
+        );
     }
 }
