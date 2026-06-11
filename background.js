@@ -268,50 +268,95 @@ async function saveImage(info, tab) {
 
     console.log("Image save clicked");
 
-    const payload = {
-
-        type: "IMAGE",
-
-        rawContent: null,
-
-        minioKey: info.srcUrl,
-
-        sourceUrl: tab.url,
-
-        pageTitle: `Image from ${tab.title}`
-    };
-
-    console.log("Image payload:", payload);
-
     try {
 
-        const response = await fetch(
+        const imageResponse =
+            await fetch(info.srcUrl);
+
+        const imageBlob =
+            await imageResponse.blob();
+
+        const base64 =
+            await blobToBase64(
+                imageBlob
+            );
+
+        console.log(
+            "Base64 created"
+        );
+
+        const payload = {
+
+            type: "IMAGE",
+
+            rawContent: null,
+
+            minioKey: info.srcUrl,
+
+            imageData: base64,
+
+            sourceUrl: tab.url,
+
+            pageTitle:
+                `Image from ${tab.title}`
+        };
+
+        console.log(
+            "Image payload:",
+            payload
+        );
+
+        try {
+
+    const response =
+        await fetch(
             "http://localhost:8080/api/v1/content/save",
             {
                 method: "POST",
+
                 headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": "Bearer YOUR_TOKEN"
+                    "Content-Type":
+                        "application/json",
+
+                    "Authorization":
+                        "Bearer hardcoded-test-token"
                 },
-                body: JSON.stringify(payload)
+
+                body: JSON.stringify(
+                    payload
+                )
             }
         );
 
-        console.log(
-            "Image save status:",
-            response.status
-        );
+    if (response.ok) {
 
-        if (response.ok) {
+    chrome.notifications.create({
+        type: "basic",
+        iconUrl: "icons/icon128.png",
+        title: "Memora",
+        message:
+            "Image saved to your knowledge base"
+    });
 
-            chrome.notifications.create({
-                type: "basic",
-                iconUrl: "icons/icon128.png",
-                title: "Memora",
-                message:
-                    "Image saved to your knowledge base"
-            });
-        }
+    console.log(
+        "Image saved successfully"
+    );
+
+} else {
+
+    console.error(
+        "Backend returned:",
+        response.status
+    );
+}
+
+} catch (error) {
+
+    console.error(
+        "Failed to save image:",
+        error
+    );
+}
 
     } catch (error) {
 
@@ -320,4 +365,27 @@ async function saveImage(info, tab) {
             error
         );
     }
+}
+
+function blobToBase64(blob) {
+
+    return new Promise(
+        (resolve, reject) => {
+
+            const reader =
+                new FileReader();
+
+            reader.onloadend =
+                () => resolve(
+                    reader.result
+                );
+
+            reader.onerror =
+                reject;
+
+            reader.readAsDataURL(
+                blob
+            );
+        }
+    );
 }
