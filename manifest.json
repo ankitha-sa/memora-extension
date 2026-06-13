@@ -2,7 +2,14 @@
   "name": "Memora",
   "version": "1.0.0",
   "manifest_version": 3,
-  "permissions": ["activeTab","tabs" , "storage", "scripting", "contextMenus"],
+  "permissions": [
+  "activeTab",
+  "tabs",
+  "storage",
+  "scripting",
+  "contextMenus",
+  "notifications"
+],
    "host_permissions": [
     "http://localhost:8080/*"
   ],

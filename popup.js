@@ -1,3 +1,4 @@
+//popup.js
 document.addEventListener(
     "DOMContentLoaded",
     async () => {
@@ -80,31 +81,47 @@ document.addEventListener(
             card.className =
                 "result-card";
 
-            card.innerHTML = `
-                <div class="badge">
-                    ${result.topic}
-                </div>
+            const createdDate =
+    new Date(result.createdAt);
 
-                <div class="preview">
-                    ${result.preview}
-                </div>
+const daysAgo =
+    Math.floor(
+        (Date.now() - createdDate.getTime())
+        / (1000 * 60 * 60 * 24)
+    );
 
-                <a
-                    href="${result.sourceUrl}"
-                    target="_blank"
-                    class="source-link"
-                >
-                    ${result.sourceTitle}
-                </a>
+card.innerHTML = `
+    <div class="badge">
+        ${result.primaryTopicName}
+    </div>
 
-                <div class="timestamp">
-                    Just now
-                </div>
-            `;
+    <div class="preview">
+        ${result.preview.substring(0, 150)}
+    </div>
+
+    <a
+    class="source-link"
+    data-url="${result.sourceUrl}"
+>
+        ${result.sourceTitle}
+    </a>
+
+    <div class="timestamp">
+        ${daysAgo === 0 ? "Today" : `${daysAgo} days ago`}
+    </div>
+`;
 
             container.appendChild(
                 card
             );
+            card.querySelector(".source-link")
+    .addEventListener("click", () => {
+
+        chrome.tabs.create({
+            url: result.sourceUrl
+        });
+
+    });
         }
     );
 }

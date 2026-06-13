@@ -46,39 +46,29 @@ async function saveHighlight(
 
     try {
 
-     const token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyM2MzYTc4ZS01Y2Q2LTRmODYtOWM1Mi04ZWYyMTY5NjdlNmQiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODExMDQ1MTEsImV4cCI6MTc4MTE5MDkxMX0.yNhxtUJbAj8I6cIBMueldP559CZscF6xfuPggJN4VLU";
+        const response = await fetch(
+            "http://localhost:8080/api/v1/content/save",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization":
+                        "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJiYzk2NGYyNi1hZGQzLTQxNTEtYWZiNi1jNzk3MjY3M2IxZDkiLCJlbWFpbCI6ImFua2l0aGExMjNAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODEzMzA1OTUsImV4cCI6MTc4MTQxNjk5NX0.UJh5WvARlmkr_l4ZKlavyUre8ymq5ozk34zgQwCesRo"
+                },
+                body: JSON.stringify(payload)
+            }
+        );
 
-console.log("Token:", token);
+        const data = await response.json();
 
-console.log("Token from storage:", token);
-console.log("Payload being sent:", payload);
-
-const response = await fetch(
-    "http://localhost:8080/api/v1/content/save",
-    {
-        method: "POST",
-       headers: {
-    "Content-Type": "application/json",
-    "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyM2MzYTc4ZS01Y2Q2LTRmODYtOWM1Mi04ZWYyMTY5NjdlNmQiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODExMDQ1MTEsImV4cCI6MTc4MTE5MDkxMX0.yNhxtUJbAj8I6cIBMueldP559CZscF6xfuPggJN4VLU"
-},
-        body: JSON.stringify(payload)
-    }
-);
-
-console.log("Response status:", response.status);
-console.log("Response text:", await response.text());
-
-        
+        console.log("Response status:", response.status);
+        console.log("Response body:", data);
 
         if (response.status === 201) {
 
-            const data =
-                await response.json();
-
             sendResponse({
                 success: true,
-                contentId:
-                    data.contentId
+                contentId: data.id
             });
 
             return;
@@ -98,8 +88,7 @@ console.log("Response text:", await response.text());
 
             sendResponse({
                 success: false,
-                reason:
-                    "service-unavailable"
+                reason: "service-unavailable"
             });
 
             return;
@@ -111,6 +100,8 @@ console.log("Response text:", await response.text());
         });
 
     } catch (error) {
+
+        console.error("Save failed:", error);
 
         sendResponse({
             success: false,
@@ -143,23 +134,48 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
             const context =
                 `${tab.title} ${url.hostname}`;
 
-            await chrome.storage.session.set({
-    [`resurface-results-${tabId}`]: [
-        {
-            topic: "Machine Learning",
-            preview: "Sample saved content",
-            sourceTitle: "Wikipedia",
-            sourceUrl: "https://wikipedia.org",
-            createdAt: Date.now()
+
+    const token =
+"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJiYzk2NGYyNi1hZGQzLTQxNTEtYWZiNi1jNzk3MjY3M2IxZDkiLCJlbWFpbCI6ImFua2l0aGExMjNAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODEzMzA1OTUsImV4cCI6MTc4MTQxNjk5NX0.UJh5WvARlmkr_l4ZKlavyUre8ymq5ozk34zgQwCesRo"; // use your actual JWT
+
+const response = await fetch(
+    `http://localhost:8080/api/v1/content/resurface?context=${encodeURIComponent(context)}`,
+    {
+        method: "GET",
+        headers: {
+            "Authorization": `Bearer ${token}`
         }
-    ]
-});
+    }
+);
 
-console.log("Stored test results");
+if (response.ok) {
 
-            // Real API call later
-            // const response = await fetch(...)
+    const results =
+        await response.json();
 
+    await chrome.storage.session.set({
+        [`resurface-results-${tabId}`]:
+            results,
+        [`resurface-timestamp-${tabId}`]:
+            Date.now()
+    });
+
+    console.log(
+        "Stored resurface results",
+        results
+    );
+
+} else {
+
+    await chrome.storage.session.set({
+        [`resurface-results-${tabId}`]:
+            []
+    });
+
+    console.log(
+        "No resurface results"
+    );
+}
         } catch (error) {
 
             console.error(
@@ -251,7 +267,7 @@ async function savePage(tab) {
             headers: {
                 "Content-Type": "application/json",
                 "Authorization":
-                    "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyM2MzYTc4ZS01Y2Q2LTRmODYtOWM1Mi04ZWYyMTY5NjdlNmQiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODExMDQ1MTEsImV4cCI6MTc4MTE5MDkxMX0.yNhxtUJbAj8I6cIBMueldP559CZscF6xfuPggJN4VLU"
+                    "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJiYzk2NGYyNi1hZGQzLTQxNTEtYWZiNi1jNzk3MjY3M2IxZDkiLCJlbWFpbCI6ImFua2l0aGExMjNAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODEzMzA1OTUsImV4cCI6MTc4MTQxNjk5NX0.UJh5WvARlmkr_l4ZKlavyUre8ymq5ozk34zgQwCesRo"
             },
             body: JSON.stringify(payload)
         }
@@ -319,7 +335,7 @@ async function saveImage(info, tab) {
                         "application/json",
 
                     "Authorization":
-                        "Bearer hardcoded-test-token"
+    "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJiYzk2NGYyNi1hZGQzLTQxNTEtYWZiNi1jNzk3MjY3M2IxZDkiLCJlbWFpbCI6ImFua2l0aGExMjNAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODEzMzA1OTUsImV4cCI6MTc4MTQxNjk5NX0.UJh5WvARlmkr_l4ZKlavyUre8ymq5ozk34zgQwCesRo"
                 },
 
                 body: JSON.stringify(
